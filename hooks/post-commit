@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Git hook: dispara o council em segundo plano a cada commit (não trava o commit).
+# Pular: COUNCIL_SKIP=1 git commit ...  ou  "[skip council]" na mensagem.
+# Instalado por install.sh em .git/hooks/post-commit (ou via core.hooksPath).
+[[ "${COUNCIL_SKIP:-0}" == 1 ]] && exit 0
+git log -1 --format=%B | grep -qi '\[skip council\]' && exit 0
+
+ROOT="$(git rev-parse --show-toplevel)"
+SKILL="${COUNCIL_SKILL_DIR:-$(cat "$ROOT/.council-skill-path" 2>/dev/null)}"
+[[ -x "$SKILL/scripts/run-council.sh" ]] || { echo "council: skill não encontrada (defina COUNCIL_SKILL_DIR)" >&2; exit 0; }
+
+SHA="$(git rev-parse HEAD)"
+mkdir -p "$ROOT/.council/logs"
+LOG="$ROOT/.council/logs/commit-${SHA:0:7}.log"
+# Espera até 30 min o push para publicar o comentário no commit; depois fica na fila.
+nohup "$SKILL/scripts/run-council.sh" --commit "$SHA" --wait-post "${COUNCIL_WAIT_POST:-1800}" > "$LOG" 2>&1 &
+echo "🏛️  council review do commit ${SHA:0:7} iniciado em segundo plano (log: .council/logs/$(basename "$LOG"))"
+exit 0

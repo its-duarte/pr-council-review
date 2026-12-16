@@ -1,0 +1,60 @@
+# Council review automático em todo PR (abertura/novo push) e em todo push na branch principal.
+# Copie para .github/workflows/ do seu repositório (ou use install.sh --action).
+# Secrets necessários: a chave do provedor usado nos 'cmd' do perfil (ex.: ANTHROPIC_API_KEY).
+name: PR Council Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: write        # comentário em commit
+  pull-requests: write   # comentário/review em PR
+
+concurrency:
+  group: council-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  council:
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # Caminho onde a skill está no repositório (ajuste se instalou em outro lugar)
+      COUNCIL_SKILL_DIR: .claude/skills/pr-council-review
+      # Perfil do council.config.json usado no CI (claude | multi-vendor | custom | ...)
+      COUNCIL_PROFILE: claude
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Instale a(s) CLI(s) usadas nos 'cmd' do seu perfil. Exemplo para o perfil "claude":
+      - name: Instalar CLI do Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Rodar council
+        run: |
+          chmod +x "$COUNCIL_SKILL_DIR"/scripts/*.sh
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            "$COUNCIL_SKILL_DIR/scripts/run-council.sh" --pr "${{ github.event.pull_request.number }}"
+          else
+            "$COUNCIL_SKILL_DIR/scripts/run-council.sh" --commit "${{ github.sha }}"
+          fi
+
+      - name: Guardar artefatos do council
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: council-review
+          path: .council/
+          include-hidden-files: true

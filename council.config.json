@@ -1,0 +1,94 @@
+{
+  "$comment": "Council de review. Os modelos abaixo são APENAS sugestões: troque por qualquer modelo/LLM que seu IDE ou CLI suportar. 'cmd' é usado só no modo headless (hooks/CI): qualquer comando que leia o prompt no stdin e escreva a resposta no stdout serve.",
+  "active_profile": "claude",
+  "profiles": {
+    "claude": {
+      "description": "Claude Code / Claude Agent SDK — três modelos Claude.",
+      "chair": "opus",
+      "members": [
+        {
+          "id": "opus",
+          "model": "claude-opus-5-5",
+          "role": "architect",
+          "cmd": "claude -p --model claude-opus-5-5"
+        },
+        {
+          "id": "sonnet",
+          "model": "claude-sonnet-5-5",
+          "role": "tester",
+          "cmd": "claude -p --model claude-sonnet-5-5"
+        },
+        {
+          "id": "haiku",
+          "model": "claude-haiku-5-5",
+          "role": "sentinel",
+          "cmd": "claude -p --model claude-haiku-5-5"
+        }
+      ]
+    },
+    "multi-vendor": {
+      "description": "Cursor, Antigravity, VS Code, Codex e outros IDEs com modelos de vários fornecedores.",
+      "chair": "opus",
+      "members": [
+        {
+          "id": "opus",
+          "model": "claude-opus-5-5-high",
+          "role": "architect",
+          "cmd": "cursor-agent -p --model claude-opus-5-5-high"
+        },
+        {
+          "id": "luna",
+          "model": "gpt-6-luna-high",
+          "role": "tester",
+          "cmd": "cursor-agent -p --model gpt-6-luna-high"
+        },
+        {
+          "id": "sonnet",
+          "model": "claude-sonnet-5-5-high",
+          "role": "sentinel",
+          "cmd": "cursor-agent -p --model claude-sonnet-5-5-high"
+        }
+      ]
+    },
+    "custom": {
+      "description": "Exemplo livre: qualquer combinação de modelos/CLIs (inclusive locais via Ollama).",
+      "chair": "a",
+      "members": [
+        {
+          "id": "a",
+          "model": "SEU-MODELO-1",
+          "role": "architect",
+          "cmd": "codex exec -m SEU-MODELO-1 -"
+        },
+        {
+          "id": "b",
+          "model": "SEU-MODELO-2",
+          "role": "tester",
+          "cmd": "ollama run SEU-MODELO-2"
+        },
+        {
+          "id": "c",
+          "model": "SEU-MODELO-3",
+          "role": "sentinel",
+          "cmd": "llm -m SEU-MODELO-3"
+        }
+      ]
+    }
+  },
+  "review": {
+    "post_to_github": true,
+    "pr_review_event": "COMMENT",
+    "request_changes_on_blocker": false,
+    "max_diff_lines": 4000,
+    "test_command": "",
+    "test_timeout_seconds": 600,
+    "language": "pt-BR",
+    "ignore_paths": [
+      "package-lock.json",
+      "yarn.lock",
+      "pnpm-lock.yaml",
+      "*.min.js",
+      "dist/**"
+    ]
+  }
+}

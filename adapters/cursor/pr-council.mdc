@@ -1,0 +1,16 @@
+---
+description: Council review automático de commits e PRs
+alwaysApply: true
+---
+
+Sempre que você (agente) criar um commit ou abrir/atualizar um PR neste repositório,
+ou quando o usuário pedir review de PR/commit:
+
+1. Siga a skill em `.cursor/skills/pr-council-review/SKILL.md` do início ao fim.
+2. Convoque os membros do perfil ativo de `council.config.json` (padrão no Cursor: perfil
+   `multi-vendor` → Opus 5.5, GPT-6 Luna, Sonnet 5.5) como subagentes `council-<id>` em paralelo,
+   cada um com o seu próprio modelo. Os modelos são só sugestão: o operador pode trocar por qualquer um.
+3. Consolide como presidente e publique com `scripts/post-review.sh`.
+
+Se não puder trocar de modelo por subagente, rode `scripts/run-council.sh` (usa `cursor-agent -p --model ...`)
+ou declare "modo degradado" no comentário.

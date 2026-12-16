@@ -2,8 +2,9 @@
 
 Skill para IDEs com agentes de IA (**Claude Code, Cursor, Codex, Antigravity, VS Code** e
 outros) que coloca um **council de 3 modelos** para revisar cada PR e commit e publica o
-resultado como **comentário de review no GitHub**: o que cada modelo analisou, quais
-testes rodou, como votou, e a lista do que precisa ser alterado.
+resultado como **comentário de review no GitHub** com uma **nota de 0 a 10**: o que cada
+modelo analisou, quais testes rodou, a nota e o voto de cada um, e a lista do que precisa
+ser alterado.
 
 ```
  commit / PR ──► gather-context ──►  ┌─ Membro 1 · arquiteto  (ex.: Opus 5.5)  ─┐
@@ -21,6 +22,16 @@ testes rodou, como votou, e a lista do que precisa ser alterado.
 **Quem opera a skill escolhe qualquer modelo**: edite `council.config.json`. Dá para ter
 2, 4 ou 5 membros, trocar papéis, trocar o presidente (`chair`). Confira o ID exato de cada
 modelo no seu IDE (ex.: o ID de "GPT-6 Luna" no seu Cursor) e ajuste.
+
+## Notas de 0 a 10
+Todo commit e todo PR recebem uma nota final (ex.: `🟡 7.5/10`):
+1. **Cada modelo dá sua nota** (0–10) pela lente do seu papel.
+2. **Nota base** = média ponderada (`scoring.weights`: arquiteto 0,4 · testes 0,3 · sentinela 0,3).
+3. **Tetos** aplicados pelo presidente: bloqueante confirmado ⇒ máx. 4,0 · importante ⇒ máx. 7,5 · testes falhando ⇒ máx. 5,0.
+
+Nota ≥ 8 sem importantes ⇒ ✅ aprovado · ≥ `min_score` (7,0) ⇒ ⚠️ com ressalvas · abaixo ⇒ ❌ mudanças necessárias.
+Em PRs, cada commit também ganha uma nota de higiene (mensagem, atomicidade), que não entra na média.
+Escala completa em `references/scoring.md`.
 
 ## Instalação
 ```bash
@@ -51,9 +62,11 @@ modelo no seu IDE (ex.: o ID de "GPT-6 Luna" no seu Cursor) e ajuste.
 | `references/reviewer-roles.md` | Papéis (arquiteto, testes, sentinela) e severidades |
 | `references/member-output.md` | Formato da resposta de cada membro |
 | `references/comment-template.md` | Formato do comentário final no GitHub |
+| `references/scoring.md` | Escala e cálculo das notas de 0 a 10 |
 | `references/ide-adapters.md` | Como convocar membros em cada IDE |
 | `scripts/gather-context.sh` | Gera o contexto (metadados + diff filtrado/truncado) |
 | `scripts/run-council.sh` | Runner headless: membros em paralelo + presidente + publicação |
+| `scripts/score.sh` | Extrai a nota final de um review (para scripts/CI) |
 | `scripts/post-review.sh` | Publica/atualiza o comentário (PR) ou comenta no commit |
 | `hooks/post-commit` | Git hook |
 | `adapters/` | Subagentes, regras, prompts e workflows de cada IDE |
@@ -68,6 +81,10 @@ modelo no seu IDE (ex.: o ID de "GPT-6 Luna" no seu Cursor) e ajuste.
 | `test_command` | `""` | Comando de teste rodado uma vez e compartilhado com o council (headless) |
 | `max_diff_lines` | `4000` | Trunca diffs grandes |
 | `ignore_paths` | lockfiles, dist | Arquivos fora do review |
+| `scoring.weights` | 0,4 · 0,3 · 0,3 | Peso da nota de cada papel na média |
+| `scoring.min_score` | `7.0` | Abaixo disso o veredito é "mudanças necessárias" |
+| `scoring.caps` | 4,0 · 7,5 · 5,0 | Nota máxima com bloqueante / importante / testes falhando |
+| `scoring.request_changes_below_min` | `false` | Se `true`, nota abaixo do mínimo vira *request changes* no PR |
 
 ## Requisitos
 `git`, `jq`, `gh` autenticado (`gh auth login` ou `GH_TOKEN`) e a(s) CLI(s) dos modelos

@@ -90,5 +90,20 @@
       "*.min.js",
       "dist/**"
     ]
+  },
+  "scoring": {
+    "$comment": "Notas 0–10: veja references/scoring.md",
+    "weights": {
+      "architect": 0.4,
+      "tester": 0.3,
+      "sentinel": 0.3
+    },
+    "min_score": 7.0,
+    "caps": {
+      "bloqueante": 4.0,
+      "importante": 7.5,
+      "testes_falhando": 5.0
+    },
+    "request_changes_below_min": false
   }
 }

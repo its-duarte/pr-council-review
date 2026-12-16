@@ -26,6 +26,15 @@ post_pr() { # n file
   if [[ "$blocker" == true ]] && grep -qiE '^\*\*Veredito:\*\*.*MUDANÇAS NECESSÁRIAS' "$file"; then
     event=REQUEST_CHANGES
   fi
+  # Nota abaixo de scoring.min_score => request changes (se scoring.request_changes_below_min=true)
+  local score min
+  score="$("$SKILL_DIR/scripts/score.sh" "$file" 2>/dev/null || true)"
+  min="$(cfg '.scoring.min_score // 7')"
+  if [[ "$(cfg '.scoring.request_changes_below_min // false')" == true && -n "$score" ]] \
+     && LC_ALL=C awk -v s="$score" -v m="$min" 'BEGIN{exit !(s<m)}'; then
+    info "nota $score < mínimo $min — publicando como request changes"
+    event=REQUEST_CHANGES
+  fi
 
   case "$event" in
     REQUEST_CHANGES) gh pr review "$n" --request-changes -F "$file"; return ;;

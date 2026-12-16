@@ -1,6 +1,6 @@
 ---
 name: pr-council-review
-description: Council de review de PR e commit com 3 modelos de IA. Use SEMPRE que um commit for criado, um PR for aberto/atualizado, ou quando pedirem "review do PR", "revisar commit", "council review". Cada modelo analisa o diff com um papel diferente (arquitetura, testes, segurança/convenções), pode rodar testes, e o presidente do council consolida tudo num comentário de review no GitHub dizendo o que cada modelo fez e quais alterações devem ser feitas.
+description: Council de review de PR e commit com 3 modelos de IA. Use SEMPRE que um commit for criado, um PR for aberto/atualizado, ou quando pedirem "review do PR", "revisar commit", "council review", "nota do PR/commit". Cada modelo analisa o diff com um papel diferente (arquitetura, testes, segurança/convenções), pode rodar testes e dá uma nota de 0 a 10; o presidente do council consolida tudo num comentário de review no GitHub com a nota final, o que cada modelo fez e quais alterações devem ser feitas.
 ---
 
 # PR Council Review
@@ -48,8 +48,9 @@ Se o usuário pedir outros modelos na conversa ("usa o GPT-x no lugar do Haiku")
 
 ### 4. Convocar o council (em paralelo, independente)
 Para **cada membro**, dispare um subagente/execução **com o modelo daquele membro**,
-passando: o papel dele (de `references/reviewer-roles.md`), o `context.md`, e o
-formato de saída obrigatório (de `references/member-output.md`).
+passando: o papel dele (de `references/reviewer-roles.md`), a escala de notas
+(`references/scoring.md`), o `context.md`, e o formato de saída obrigatório
+(de `references/member-output.md`). Cada membro devolve uma **nota de 0 a 10**.
 
 Como fazer em cada IDE está em `references/ide-adapters.md`. Resumo:
 
@@ -77,9 +78,15 @@ O membro `chair` (por padrão o Opus) recebe as 3 saídas e:
 1. Agrupa achados duplicados; marca **consenso** (2+ membros) vs **voto isolado**.
 2. Verifica achados isolados de severidade alta abrindo o código — descarta
    falsos positivos explicando o porquê.
-3. Decide o veredito: `APROVADO`, `APROVADO COM RESSALVAS` ou `MUDANÇAS NECESSÁRIAS`
-   (qualquer `bloqueante` confirmado ⇒ `MUDANÇAS NECESSÁRIAS`).
-4. Escreve o comentário final **exatamente** no formato de
+3. Calcula a **nota final de 0 a 10** seguindo `references/scoring.md`:
+   - nota base = média ponderada das notas dos membros (`scoring.weights`);
+   - aplica os tetos (`scoring.caps`): bloqueante confirmado ⇒ máx. 4,0;
+     importante ⇒ máx. 7,5; testes falhando ⇒ máx. 5,0.
+4. Decide o veredito a partir da nota e dos achados: `APROVADO`,
+   `APROVADO COM RESSALVAS` ou `MUDANÇAS NECESSÁRIAS` (nota abaixo de
+   `scoring.min_score` ou qualquer `bloqueante` confirmado ⇒ `MUDANÇAS NECESSÁRIAS`).
+5. Em PR, inclui a tabela com a nota de higiene de cada commit (dada pelo sentinela).
+6. Escreve o comentário final **exatamente** no formato de
    `references/comment-template.md` — incluindo a seção "O que cada modelo fez"
    e a lista objetiva de **alterações a fazer**.
 
@@ -98,7 +105,8 @@ scripts/post-review.sh --commit <SHA> .council/commit-<sha>/review.md
   mostre o review ao usuário e diga onde está o arquivo.
 
 ### 7. Responder ao usuário
-Resuma em 3–5 linhas: veredito, nº de achados por severidade, link do comentário.
+Resuma em 3–5 linhas: nota final (e a de cada modelo), veredito, nº de achados por
+severidade, link do comentário.
 
 ## Regras gerais
 - Nunca aprove automaticamente um PR com bloqueante; nunca faça merge.

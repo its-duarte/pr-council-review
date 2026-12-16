@@ -60,6 +60,9 @@ e rodar testes relevantes (nunca faça commit/push). Se não tiver, diga "(nenhu
 === PAPÉIS E SEVERIDADES ===
 $(cat "$SKILL_DIR/references/reviewer-roles.md")
 
+=== ESCALA DE NOTAS (0 a 10) ===
+$(cat "$SKILL_DIR/references/scoring.md")
+
 === FORMATO OBRIGATÓRIO DA SUA RESPOSTA ===
 $(cat "$SKILL_DIR/references/member-output.md")
 
@@ -91,6 +94,22 @@ for id in "${!PIDS[@]}"; do
 done
 (( OK > 0 )) || die "nenhum membro do council respondeu — confira os 'cmd' em $(config_path)"
 
+# 3b. Nota base = média ponderada das notas dos membros (references/scoring.md) --------
+SCORES_TSV="$OUT/scores.tsv"; : > "$SCORES_TSV"
+while IFS=$'\t' read -r id role; do
+  s="$(grep -oE '^NOTA: *[0-9]+([.,][0-9]+)?/10' "$OUT/member-$id.md" 2>/dev/null | head -n1 | grep -oE '[0-9]+([.,][0-9]+)?' | head -n1 | tr , .)"
+  w="$(cfg ".scoring.weights.\"$role\" // 1")"
+  [[ -n "$s" ]] && printf '%s\t%s\t%s\t%s\n' "$id" "$role" "$s" "$w" >> "$SCORES_TSV"
+done < <(jq -r '.members[] | [.id, .role] | @tsv' <<<"$PROFILE")
+if [[ -s "$SCORES_TSV" ]]; then
+  BASE_SCORE="$(LC_ALL=C awk -F'\t' '{s+=$3*$4; w+=$4} END {printf "%.1f", (w>0 ? s/w : 0)}' "$SCORES_TSV")"
+  BASE_CALC="$(LC_ALL=C awk -F'\t' '{printf "%s%s=%s×%s", (NR>1?" + ":""), $1, $3, $4}' "$SCORES_TSV")"
+  info "nota base: $BASE_SCORE/10 ($BASE_CALC)"
+else
+  BASE_SCORE=""; BASE_CALC=""
+  info "nenhum membro devolveu 'NOTA: X/10' — o presidente vai estimar a nota"
+fi
+
 # 4. Presidente consolida -----------------------------------------------------------
 CHAIR_CMD="$(jq -r --arg c "$CHAIR" '.members[] | select(.id==$c) | .cmd' <<<"$PROFILE")"
 [[ -n "$CHAIR_CMD" ]] || die "presidente '$CHAIR' não está na lista de membros"
@@ -102,11 +121,19 @@ Você é o PRESIDENTE do council de code review. Abaixo estão as análises inde
 Sua tarefa:
 1. Agrupar achados duplicados e marcar consenso (2+ membros) vs voto isolado.
 2. Validar contra o diff os achados isolados de severidade alta; descartar falsos positivos explicando o motivo.
-3. Decidir o veredito (qualquer bloqueante confirmado => MUDANÇAS NECESSÁRIAS).
-4. Responder SOMENTE com o comentário final no template abaixo (sem texto antes/depois, sem cercas \`\`\` em volta).
+3. Calcular a nota final 0–10 pela escala abaixo: parta da NOTA BASE e aplique os tetos
+   (scoring.caps: $(cfg '.scoring.caps // {} | to_entries | map("\(.key) máx. \(.value)") | join(", ")')).
+4. Decidir o veredito pela nota e pelos achados (nota < $(cfg '.scoring.min_score // 7') ou bloqueante confirmado => MUDANÇAS NECESSÁRIAS).
+5. Responder SOMENTE com o comentário final no template abaixo (sem texto antes/depois, sem cercas \`\`\` em volta).
 Composição do council: $COUNCIL_LINE
 Modo de execução: headless ($OK de $(jq '.members|length' <<<"$PROFILE") membros responderam).
 Idioma: $(cfg '.review.language // "pt-BR"').
+
+Tipo de alvo: $TARGET_KIND$([[ "$TARGET_KIND" == commit ]] && echo " (remova a seção 'Notas dos commits')").
+NOTA BASE calculada pelo runner: ${BASE_SCORE:-indisponível}/10 ${BASE_CALC:+(pesos: $BASE_CALC)}
+
+=== ESCALA DE NOTAS ===
+$(cat "$SKILL_DIR/references/scoring.md")
 
 === TEMPLATE ===
 $(cat "$SKILL_DIR/references/comment-template.md")
@@ -131,6 +158,14 @@ if ! grep -q '<!-- pr-council-review -->' "$OUT/review.md"; then
   { echo '<!-- pr-council-review -->'; cat "$OUT/review.md"; } > "$OUT/review.tmp" && mv "$OUT/review.tmp" "$OUT/review.md"
 fi
 info "review salvo em $OUT/review.md"
+
+FINAL_SCORE="$("$SKILL_DIR/scripts/score.sh" "$OUT/review.md" || true)"
+if [[ -n "$FINAL_SCORE" ]]; then
+  echo "$FINAL_SCORE" > "$OUT/score.txt"
+  info "nota final do council: $FINAL_SCORE/10 (base ${BASE_SCORE:-?})"
+else
+  info "aviso: não encontrei a linha '### Nota do council: X/10' no review"
+fi
 
 # 5. Publicar -----------------------------------------------------------------
 if (( POST )) && [[ "$(cfg '.review.post_to_github')" != "false" ]]; then

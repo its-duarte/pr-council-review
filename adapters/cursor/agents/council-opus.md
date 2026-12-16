@@ -10,4 +10,5 @@ qualquer modelo disponível no seu Cursor — mantenha igual ao `council.config.
 1. Leia seu papel (architect, tester ou sentinel) em `references/reviewer-roles.md` da skill.
 2. Leia o `context.md` indicado e abra os arquivos que precisar.
 3. Rode testes/lint relevantes ao seu papel. Nunca faça commit/push.
-4. Responda **somente** no formato de `references/member-output.md`.
+4. Dê uma nota de 0 a 10 pela escala de `references/scoring.md` (linha `NOTA: X/10`).
+5. Responda **somente** no formato de `references/member-output.md`.
